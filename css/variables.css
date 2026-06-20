@@ -1,0 +1,23 @@
+:root {
+  --rosa-antigo: #D8A0A7;
+  --rosa-claro: #F4D9DD;
+  --branco: #FFFFFF;
+  --nude: #F8F3F1;
+  --cinza: #6B6B6B;
+  --cinza-claro: #999999;
+  --rosa-escuro: #C4878F;
+  --rosa-hover: #E8B5BA;
+  --sucesso: #7BC67E;
+  --aviso: #F5C542;
+  --erro: #E57373;
+  --info: #64B5F6;
+  --sombra-leve: 0 2px 12px rgba(216,160,167,0.15);
+  --sombra-media: 0 4px 20px rgba(216,160,167,0.2);
+  --sombra-forte: 0 8px 32px rgba(216,160,167,0.25);
+  --raio: 12px;
+  --raio-pequeno: 8px;
+  --raio-grande: 20px;
+  --transicao: all 0.3s ease;
+  --fonte-titulo: 'Playfair Display', Georgia, serif;
+  --fonte-corpo: 'Inter', 'Segoe UI', sans-serif;
+}

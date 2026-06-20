@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Painel Administrativo - Manicure Simone Rocha</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💅</text></svg>">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-mini">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+      </div>
+      <h2>Simone Rocha</h2>
+      <span>Painel Administrativo</span>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item ativo" data-pagina="dashboard">
+        <span class="icon">📊</span> Dashboard
+      </button>
+      <button class="nav-item" data-pagina="clientes">
+        <span class="icon">👥</span> Clientes
+      </button>
+      <button class="nav-item" data-pagina="agendamentos">
+        <span class="icon">📅</span> Agendamentos
+      </button>
+      <button class="nav-item" data-pagina="servicos">
+        <span class="icon">💅</span> Serviços
+      </button>
+      <button class="nav-item" data-pagina="historico">
+        <span class="icon">📋</span> Histórico
+      </button>
+      <button class="nav-item" data-pagina="relatorios">
+        <span class="icon">📈</span> Relatórios
+      </button>
+      <button class="nav-item" data-pagina="backup">
+        <span class="icon">💾</span> Backup
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="index.html" class="btn-voltar-site">← Voltar ao Site</a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    <div class="top-bar">
+      <button class="btn-menu-mobile" id="btnMenu">☰</button>
+      <h1 id="topTitle">Dashboard</h1>
+      <span class="top-bar-date" id="topDate"></span>
+    </div>
+
+    <div class="content-area">
+
+      <!-- DASHBOARD -->
+      <div class="page ativa" id="page-dashboard">
+        <div id="dashboard-content"></div>
+      </div>
+
+      <!-- CLIENTES -->
+      <div class="page" id="page-clientes"></div>
+
+      <!-- AGENDAMENTOS -->
+      <div class="page" id="page-agendamentos"></div>
+
+      <!-- SERVICOS -->
+      <div class="page" id="page-servicos"></div>
+
+      <!-- HISTORICO -->
+      <div class="page" id="page-historico"></div>
+
+      <!-- RELATORIOS -->
+      <div class="page" id="page-relatorios"></div>
+
+      <!-- BACKUP -->
+      <div class="page" id="page-backup"></div>
+
+    </div>
+  </main>
+
+  <!-- MODAL CLIENTE -->
+  <div class="modal-overlay" id="modalCliente">
+    <div class="modal">
+      <button class="fechar" onclick="fecharModal('modalCliente')">&times;</button>
+      <h2 id="modalClienteTitle">Novo Cliente</h2>
+      <div class="form-group">
+        <label>Nome *</label>
+        <input type="text" id="clienteNome" placeholder="Nome completo">
+      </div>
+      <div class="form-group">
+        <label>Telefone</label>
+        <input type="tel" id="clienteTelefone" placeholder="(11) 99999-0000">
+      </div>
+      <div class="form-group">
+        <label>WhatsApp</label>
+        <input type="tel" id="clienteWhatsApp" placeholder="(11) 99999-0000">
+      </div>
+      <div class="form-group">
+        <label>Data de Nascimento</label>
+        <input type="date" id="clienteNascimento">
+      </div>
+      <div class="form-group">
+        <label>Observações</label>
+        <textarea id="clienteObs" rows="3" placeholder="Preferências, alergias, etc."></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn-cancelar" onclick="fecharModal('modalCliente')">Cancelar</button>
+        <button class="btn-salvar" onclick="salvarClienteForm()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL AGENDAMENTO -->
+  <div class="modal-overlay" id="modalAgendamento">
+    <div class="modal">
+      <button class="fechar" onclick="fecharModal('modalAgendamento')">&times;</button>
+      <h2 id="modalAgendamentoTitle">Novo Agendamento</h2>
+      <div class="form-group">
+        <label>Nome da Cliente *</label>
+        <input type="text" id="agdCliente" placeholder="Nome da cliente">
+      </div>
+      <div class="form-group">
+        <label>Telefone</label>
+        <input type="tel" id="agdTelefone" placeholder="(11) 99999-0000">
+      </div>
+      <div class="form-group">
+        <label>Serviço *</label>
+        <select id="agdServico"></select>
+      </div>
+      <div class="form-group">
+        <label>Data *</label>
+        <input type="date" id="agdData">
+      </div>
+      <div class="form-group">
+        <label>Hora *</label>
+        <input type="time" id="agdHora">
+      </div>
+      <div class="form-group">
+        <label>Observações</label>
+        <textarea id="agdObs" rows="3"></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn-cancelar" onclick="fecharModal('modalAgendamento')">Cancelar</button>
+        <button class="btn-salvar" onclick="salvarAgendamentoForm()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SERVICO -->
+  <div class="modal-overlay" id="modalServico">
+    <div class="modal">
+      <button class="fechar" onclick="fecharModal('modalServico')">&times;</button>
+      <h2 id="modalServicoTitle">Novo Serviço</h2>
+      <div class="form-group">
+        <label>Nome *</label>
+        <input type="text" id="servNome" placeholder="Nome do serviço">
+      </div>
+      <div class="form-group">
+        <label>Preço (R$) *</label>
+        <input type="number" id="servPreco" step="0.01" min="0" placeholder="0.00">
+      </div>
+      <div class="form-group">
+        <label>Duração (minutos) *</label>
+        <input type="number" id="servDuracao" min="15" step="15" value="60">
+      </div>
+      <div class="form-actions">
+        <button class="btn-cancelar" onclick="fecharModal('modalServico')">Cancelar</button>
+        <button class="btn-salvar" onclick="salvarServicoForm()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
