@@ -1,4 +1,22 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // Dark mode toggle
+  const themeToggle = document.getElementById('themeToggle');
+  const body = document.body;
+
+  // Check for saved theme preference or default to light mode
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  if (savedTheme === 'dark') {
+    body.classList.add('dark-mode');
+  }
+
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      body.classList.toggle('dark-mode');
+      const isDark = body.classList.contains('dark-mode');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    });
+  }
+
   // Smooth scroll
   document.querySelectorAll('a[href^="#"]').forEach(link => {
     link.addEventListener('click', e => {
@@ -27,15 +45,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Mobile menu toggle
+  // Mobile menu toggle with hamburger animation
   const headerToggle = document.getElementById('headerToggle');
   const headerLinks = document.getElementById('headerLinks');
   if (headerToggle && headerLinks) {
     headerToggle.addEventListener('click', () => {
       headerLinks.classList.toggle('aberta');
+      headerToggle.classList.toggle('active');
     });
     headerLinks.querySelectorAll('a').forEach(link => {
-      link.addEventListener('click', () => headerLinks.classList.remove('aberta'));
+      link.addEventListener('click', () => {
+        headerLinks.classList.remove('aberta');
+        headerToggle.classList.remove('active');
+      });
     });
   }
 
@@ -44,12 +66,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnAgendar = document.getElementById('btnAgendar');
   const btnAgendarNav = document.getElementById('btnAgendarNav');
   const btnFechar = document.getElementById('btnFecharModal');
+  const formAgendar = document.getElementById('formAgendar');
+  const formSucesso = document.getElementById('formSucesso');
 
   [btnAgendar, btnAgendarNav].forEach(btn => {
     if (btn) {
       btn.addEventListener('click', e => {
         e.preventDefault();
         modal.classList.add('ativo');
+        formAgendar.style.display = 'block';
+        formSucesso.classList.remove('ativo');
       });
     }
   });
@@ -76,8 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Formulario de agendamento
-  const formAgendar = document.getElementById('formAgendar');
+  // Formulario de agendamento com mensagem de sucesso
   if (formAgendar) {
     formAgendar.addEventListener('submit', e => {
       e.preventDefault();
@@ -97,8 +122,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       formAgendar.reset();
-      modal.classList.remove('ativo');
-      showToast('Agendamento realizado com sucesso!', 'sucesso');
+      formAgendar.style.display = 'none';
+      formSucesso.classList.add('ativo');
     });
   }
 
@@ -107,6 +132,31 @@ document.addEventListener('DOMContentLoaded', () => {
   if (inputData) {
     inputData.min = new Date().toISOString().split('T')[0];
   }
+
+  // Lightbox - tecla ESC fecha, setas navegam
+  document.addEventListener('keydown', e => {
+    const lightbox = document.getElementById('lightbox');
+    if (!lightbox || !lightbox.classList.contains('ativo')) return;
+
+    if (e.key === 'Escape') fecharLightbox();
+    if (e.key === 'ArrowLeft') navegarLightbox(-1);
+    if (e.key === 'ArrowRight') navegarLightbox(1);
+  });
+
+  // Lightbox - clicar fora da imagem fecha
+  const lightbox = document.getElementById('lightbox');
+  if (lightbox) {
+    lightbox.addEventListener('click', e => {
+      if (e.target === lightbox) fecharLightbox();
+    });
+  }
+
+  // Galeria - tecla ENTER abre lightbox
+  document.querySelectorAll('.galeria-item').forEach(item => {
+    item.addEventListener('keydown', e => {
+      if (e.key === 'Enter') abrirLightbox(item);
+    });
+  });
 
   function showToast(msg, tipo) {
     let container = document.querySelector('.toast-container');
@@ -122,3 +172,60 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => toast.remove(), 3000);
   }
 });
+
+// Lightbox functions
+let imagensGaleria = [];
+let indiceAtual = 0;
+
+function abrirLightbox(elemento) {
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxServico = document.getElementById('lightboxServico');
+
+  // Coletar todas as imagens da galeria com seus serviços
+  imagensGaleria = [];
+  document.querySelectorAll('.galeria-categoria').forEach(cat => {
+    const titulo = cat.querySelector('.galeria-categoria-titulo').textContent;
+    cat.querySelectorAll('.galeria-item').forEach(item => {
+      const img = item.querySelector('.galeria-foto');
+      if (img) {
+        imagensGaleria.push({ src: img.src, alt: img.alt, servico: titulo });
+      }
+    });
+  });
+
+  // Encontrar índice da imagem clicada
+  const imgClicada = elemento.querySelector('.galeria-foto');
+  indiceAtual = imagensGaleria.findIndex(i => i.src === imgClicada.src);
+
+  atualizarLightbox();
+  lightbox.classList.add('ativo');
+  document.body.style.overflow = 'hidden';
+}
+
+function atualizarLightbox() {
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxServico = document.getElementById('lightboxServico');
+  const dados = imagensGaleria[indiceAtual];
+  lightboxImg.src = dados.src;
+  lightboxImg.alt = dados.alt;
+  lightboxServico.textContent = dados.servico;
+}
+
+function navegarLightbox(direcao) {
+  indiceAtual += direcao;
+  if (indiceAtual < 0) indiceAtual = imagensGaleria.length - 1;
+  if (indiceAtual >= imagensGaleria.length) indiceAtual = 0;
+  atualizarLightbox();
+}
+
+function fecharLightbox() {
+  const lightbox = document.getElementById('lightbox');
+  lightbox.classList.remove('ativo');
+  document.body.style.overflow = '';
+}
+
+function fecharModalSucesso() {
+  const modal = document.getElementById('modalAgendar');
+  modal.classList.remove('ativo');
+}
