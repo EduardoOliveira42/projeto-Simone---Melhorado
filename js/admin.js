@@ -1,6 +1,7 @@
 let paginaAtual = 'dashboard';
 let calendarioData = new Date();
 let idEdicao = null;
+let dataSelecionada = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   atualizarDataTopBar();
@@ -68,9 +69,10 @@ function navegarPara(pagina) {
     clientes: 'Cadastro de Clientes',
     agendamentos: 'Agendamentos',
     servicos: 'Serviços',
-    historico: 'Histórico',
+    historico: 'Histórico de Atendimentos',
     relatorios: 'Relatórios',
-    backup: 'Backup'
+    config: 'Configurações',
+    backup: 'Backup e Restauração'
   };
   const topTitle = document.getElementById('topTitle');
   if (topTitle) topTitle.textContent = titulos[pagina] || pagina;
@@ -81,6 +83,7 @@ function navegarPara(pagina) {
   else if (pagina === 'servicos') renderServicos();
   else if (pagina === 'historico') renderHistorico();
   else if (pagina === 'relatorios') renderRelatorios();
+  else if (pagina === 'config') renderConfig();
   else if (pagina === 'backup') renderBackup();
 }
 
@@ -88,8 +91,13 @@ function navegarPara(pagina) {
 function renderDashboard() {
   const stats = DB.obterEstatisticas();
   const container = document.getElementById('dashboard-content');
+  const config = DB.obterConfig();
 
   const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+  const hoje = new Date();
+  const dataHoje = hoje.toISOString().split('T')[0];
+  const agdsHoje = DB.obterAgendamentosPorData(dataHoje);
 
   container.innerHTML = `
     <div class="stats-grid">
@@ -101,88 +109,130 @@ function renderDashboard() {
       <div class="stat-card">
         <div class="stat-icon verde">📅</div>
         <div class="stat-valor">${stats.agendamentosHoje}</div>
-        <div class="stat-label">Agendamentos Hoje</div>
+        <div class="stat-label">Atendimentos Hoje</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon azul">📋</div>
         <div class="stat-valor">${stats.proximosAgendamentos}</div>
-        <div class="stat-label">Próximos Atendimentos</div>
+        <div class="stat-label">Próximos Agendamentos</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon laranja">💰</div>
         <div class="stat-valor">R$ ${stats.faturamentoMes.toFixed(2)}</div>
         <div class="stat-label">Faturamento Mensal</div>
+        ${stats.variacaoFaturamento > 0
+          ? `<div class="stat-tendencia positiva">↑ ${stats.variacaoFaturamento}% vs mês anterior</div>`
+          : stats.variacaoFaturamento < 0
+            ? `<div class="stat-tendencia negativa">↓ ${Math.abs(stats.variacaoFaturamento)}% vs mês anterior</div>`
+            : ''}
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon roxo">🎯</div>
+        <div class="stat-valor">${stats.totalAtendimentos}</div>
+        <div class="stat-label">Total de Atendimentos</div>
       </div>
     </div>
 
-    <div class="relatorio-grid">
+    <div class="grid-2">
       <div class="relatorio-card">
-        <h4>Próximos Agendamentos</h4>
-        <div id="proxAgendamentos"></div>
+        <h4>📊 Faturamento da Semana</h4>
+        <div class="chart-bars" id="chartSemana"></div>
       </div>
       <div class="relatorio-card">
-        <h4>Serviços Mais Realizados</h4>
+        <h4>📅 Agenda de Hoje</h4>
+        <div id="timelineHoje"></div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="relatorio-card">
+        <h4>🔥 Serviços Populares</h4>
         <div id="rankServicos"></div>
       </div>
       <div class="relatorio-card">
-        <h4>Resumo do Dia</h4>
-        <div id="resumoDia"></div>
+        <h4>⭐ Clientes Frequentes</h4>
+        <div id="rankClientes"></div>
+      </div>
+      <div class="relatorio-card">
+        <h4>💅 Faturamento por Categoria</h4>
+        <div id="fatCategoria"></div>
       </div>
     </div>
   `;
 
-  const agds = DB.listarAgendamentos().filter(a => a.status !== 'cancelado').slice(0, 5);
-  const proxDiv = container.querySelector('#proxAgendamentos');
-  if (agds.length === 0) {
-    proxDiv.innerHTML = '<div class="empty-state"><div class="empty-icon">📅</div><p>Nenhum agendamento próximo.</p></div>';
-  } else {
-    proxDiv.innerHTML = agds.map(a => `
-      <div class="relatorio-item">
-        <span class="label">${a.clienteNome} - ${a.servicoNome}</span>
-        <span class="valor">${formatarDataBR(a.data)} ${a.hora}</span>
+  // Gráfico de barras semanal
+  const chartSemana = container.querySelector('#chartSemana');
+  const maxValor = Math.max(...stats.faturamentoSemana.map(d => d.valor), 1);
+  chartSemana.innerHTML = stats.faturamentoSemana.map(d => {
+    const altura = (d.valor / maxValor) * 100;
+    return `
+      <div class="chart-bar">
+        <div class="chart-bar-value">R$ ${d.valor.toFixed(0)}</div>
+        <div class="chart-bar-fill" style="height: ${Math.max(altura, 5)}%"></div>
+        <div class="chart-bar-label">${d.dia}</div>
       </div>
-    `).join('');
+    `;
+  }).join('');
+
+  // Timeline de hoje
+  const timelineDiv = container.querySelector('#timelineHoje');
+  if (agdsHoje.length === 0) {
+    timelineDiv.innerHTML = '<div class="empty-state"><div class="empty-icon">✨</div><p>Nenhum agendamento para hoje.</p></div>';
+  } else {
+    timelineDiv.innerHTML = '<div class="timeline">' + agdsHoje.map(a => `
+      <div class="timeline-item ${a.status}">
+        <div class="timeline-time">${a.hora}</div>
+        <div class="timeline-content">
+          <div class="timeline-client">${a.clienteNome}</div>
+          <div class="timeline-service">${a.servicoNome} • <span class="status-badge status-${a.status}">${formatarStatus(a.status)}</span></div>
+        </div>
+      </div>
+    `).join('') + '</div>';
   }
 
+  // Ranking serviços
   const rankDiv = container.querySelector('#rankServicos');
   if (stats.rankingServicos.length === 0) {
-    rankDiv.innerHTML = '<div class="empty-state"><div class="empty-icon">💅</div><p>Nenhum atendimento registrado.</p></div>';
+    rankDiv.innerHTML = '<div class="empty-state"><div class="empty-icon">💅</div><p>Sem dados ainda.</p></div>';
   } else {
-    rankDiv.innerHTML = stats.rankingServicos.map(([nome, qtd]) => `
+    rankDiv.innerHTML = stats.rankingServicos.map(([nome, qtd], i) => `
       <div class="relatorio-item">
-        <span class="label">${nome}</span>
+        <span class="label">${i + 1}º ${nome}</span>
         <span class="valor">${qtd}x</span>
       </div>
     `).join('');
   }
 
-  const hoje = new Date().toISOString().split('T')[0];
-  const agdsHoje = DB.listarAgendamentos({ data: hoje });
-  const resumoDiv = container.querySelector('#resumoDia');
-  if (agdsHoje.length === 0) {
-    resumoDiv.innerHTML = '<div class="empty-state"><div class="empty-icon">✨</div><p>Nenhum agendamento para hoje.</p></div>';
+  // Ranking clientes
+  const rankClientesDiv = container.querySelector('#rankClientes');
+  if (stats.rankingClientes.length === 0) {
+    rankClientesDiv.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><p>Sem dados ainda.</p></div>';
   } else {
-    const statusCount = { agendado: 0, confirmado: 0, concluido: 0 };
-    agdsHoje.forEach(a => { if (statusCount[a.status] !== undefined) statusCount[a.status]++; });
-    resumoDiv.innerHTML = `
+    rankClientesDiv.innerHTML = stats.rankingClientes.map(([nome, qtd], i) => `
       <div class="relatorio-item">
-        <span class="label">Agendados</span>
-        <span class="valor">${statusCount.agendado}</span>
+        <span class="label">${i + 1}º ${nome}</span>
+        <span class="valor">${qtd} visitas</span>
       </div>
-      <div class="relatorio-item">
-        <span class="label">Confirmados</span>
-        <span class="valor">${statusCount.confirmado}</span>
-      </div>
-      <div class="relatorio-item">
-        <span class="label">Concluídos</span>
-        <span class="valor">${statusCount.concluido}</span>
-      </div>
-      <div class="relatorio-item">
-        <span class="label">Total Hoje</span>
-        <span class="valor">${agdsHoje.length}</span>
-      </div>
-    `;
+    `).join('');
   }
+
+  // Faturamento por categoria
+  const catDiv = container.querySelector('#fatCategoria');
+  const categorias = stats.faturamentoPorCategoria;
+  catDiv.innerHTML = `
+    <div class="relatorio-item">
+      <span class="label">Unhas Simples</span>
+      <span class="valor">R$ ${categorias.simples.toFixed(2)}</span>
+    </div>
+    <div class="relatorio-item">
+      <span class="label">Alongamentos</span>
+      <span class="valor">R$ ${categorias.alongamento.toFixed(2)}</span>
+    </div>
+    <div class="relatorio-item">
+      <span class="label">Extras/Manutenção</span>
+      <span class="valor">R$ ${categorias.extra.toFixed(2)}</span>
+    </div>
+  `;
 }
 
 // ==================== CLIENTES ====================
@@ -192,7 +242,7 @@ function renderClientes(filtro) {
   container.innerHTML = `
     <div class="tabela-container">
       <div class="tabela-header">
-        <h3>Clientes Cadastrados</h3>
+        <h3>Clientes Cadastrados (${clientes.length})</h3>
         <div class="tabela-filtros">
           <input type="text" id="buscaCliente" placeholder="Buscar por nome ou telefone..." value="${filtro || ''}">
           <button class="btn-novo" onclick="abrirModalCliente()">+ Novo Cliente</button>
@@ -204,25 +254,31 @@ function renderClientes(filtro) {
             <tr>
               <th>Nome</th>
               <th>Telefone</th>
-              <th>WhatsApp</th>
-              <th>Data Nasc.</th>
+              <th>Categoria</th>
+              <th>Última Visita</th>
+              <th>Total Gasto</th>
               <th>Ações</th>
             </tr>
           </thead>
           <tbody>
-            ${clientes.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--cinza-claro);padding:30px">Nenhum cliente encontrado.</td></tr>' :
-              clientes.map(c => `
-                <tr>
-                  <td><strong>${c.nome}</strong></td>
-                  <td>${c.telefone || '-'}</td>
-                  <td>${c.whatsapp || '-'}</td>
-                  <td>${c.dataNascimento ? formatarDataBR(c.dataNascimento) : '-'}</td>
-                  <td>
-                    <button class="btn-acao btn-editar" onclick="editarCliente('${c.id}')">Editar</button>
-                    <button class="btn-acao btn-excluir" onclick="confirmarExcluirCliente('${c.id}','${c.nome.replace(/'/g, "\\'")}')">Excluir</button>
-                  </td>
-                </tr>
-              `).join('')}
+            ${clientes.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:var(--cinza-claro);padding:30px">Nenhum cliente encontrado.</td></tr>' :
+              clientes.map(c => {
+                const stats = DB.obterEstatisticasCliente(c.id);
+                return `
+                  <tr>
+                    <td><strong>${c.nome}</strong></td>
+                    <td>${c.whatsapp || c.telefone || '-'}</td>
+                    <td><span class="cliente-card-categoria categoria-${c.categoria || 'normal'}">${(c.categoria || 'normal').toUpperCase()}</span></td>
+                    <td>${stats.ultimaVisita ? formatarDataBR(stats.ultimaVisita.data) : 'Nunca'}</td>
+                    <td>R$ ${stats.totalGasto.toFixed(2)}</td>
+                    <td>
+                      <button class="btn-acao btn-ver" onclick="verDetalhesCliente('${c.id}')">Ver</button>
+                      <button class="btn-acao btn-editar" onclick="editarCliente('${c.id}')">Editar</button>
+                      <button class="btn-acao btn-excluir" onclick="confirmarExcluirCliente('${c.id}','${c.nome.replace(/'/g, "\\'")}')">Excluir</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
           </tbody>
         </table>
       </div>
@@ -234,6 +290,78 @@ function renderClientes(filtro) {
   });
 }
 
+function verDetalhesCliente(id) {
+  const cliente = DB.buscarCliente(id);
+  if (!cliente) return;
+
+  const stats = DB.obterEstatisticasCliente(id);
+  const modal = document.getElementById('modalDetalheCliente');
+  document.getElementById('detalheClienteNome').textContent = cliente.nome;
+
+  const content = document.getElementById('detalheClienteContent');
+  content.innerHTML = `
+    <div class="cliente-card">
+      <div class="cliente-card-header">
+        <span class="cliente-card-nome">${cliente.nome}</span>
+        <span class="cliente-card-categoria categoria-${cliente.categoria || 'normal'}">${(cliente.categoria || 'normal').toUpperCase()}</span>
+      </div>
+      <div class="cliente-card-info">
+        <span>📞 ${cliente.whatsapp || cliente.telefone || 'Sem telefone'}</span>
+        <span>🎂 ${cliente.dataNascimento ? formatarDataBR(cliente.dataNascimento) : 'Sem data'}</span>
+      </div>
+      ${cliente.observacoes ? `<p style="margin-top:8px;font-size:0.85rem;color:var(--cinza-claro)">${cliente.observacoes}</p>` : ''}
+    </div>
+
+    <div class="stats-grid" style="margin:16px 0">
+      <div class="stat-card">
+        <div class="stat-valor">${stats.totalVisitas}</div>
+        <div class="stat-label">Total de Visitas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-valor">R$ ${stats.totalGasto.toFixed(2)}</div>
+        <div class="stat-label">Total Gasto</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-valor">${stats.servicoFavorito || '-'}</div>
+        <div class="stat-label">Serviço Favorito</div>
+      </div>
+    </div>
+
+    ${stats.proximoAgendamento ? `
+      <div class="config-card" style="border-left:4px solid var(--rosa-antigo)">
+        <h4 style="margin-bottom:8px">Próximo Agendamento</h4>
+        <p><strong>${stats.proximoAgendamento.servicoNome}</strong></p>
+        <p>${formatarDataBR(stats.proximoAgendamento.data)} às ${stats.proximoAgendamento.hora}</p>
+      </div>
+    ` : ''}
+
+    <div class="config-card">
+      <h4>Histórico de Atendimentos</h4>
+      ${stats.historico.length === 0 ? '<p style="color:var(--cinza-claro)">Nenhum atendimento registrado.</p>' :
+        `<table style="width:100%">
+          <thead>
+            <tr>
+              <th>Serviço</th>
+              <th>Valor</th>
+              <th>Data</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${stats.historico.slice(0, 10).map(h => `
+              <tr>
+                <td>${h.servicoNome}</td>
+                <td>R$ ${(h.valor || 0).toFixed(2)}</td>
+                <td>${formatarDataBR(h.data)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>`}
+    </div>
+  `;
+
+  modal.classList.add('ativo');
+}
+
 function abrirModalCliente(cliente) {
   idEdicao = cliente ? cliente.id : null;
   const modal = document.getElementById('modalCliente');
@@ -242,6 +370,7 @@ function abrirModalCliente(cliente) {
   document.getElementById('clienteTelefone').value = cliente ? (cliente.telefone || '') : '';
   document.getElementById('clienteWhatsApp').value = cliente ? (cliente.whatsapp || '') : '';
   document.getElementById('clienteNascimento').value = cliente ? (cliente.dataNascimento || '') : '';
+  document.getElementById('clienteCategoria').value = cliente ? (cliente.categoria || 'normal') : 'normal';
   document.getElementById('clienteObs').value = cliente ? (cliente.observacoes || '') : '';
   modal.classList.add('ativo');
   document.getElementById('clienteNome').focus();
@@ -267,6 +396,7 @@ function salvarClienteForm() {
     telefone: document.getElementById('clienteTelefone').value.trim(),
     whatsapp: document.getElementById('clienteWhatsApp').value.trim(),
     dataNascimento: document.getElementById('clienteNascimento').value,
+    categoria: document.getElementById('clienteCategoria').value,
     observacoes: document.getElementById('clienteObs').value.trim()
   };
   if (!dados.nome) { toast('Informe o nome.', 'erro'); return; }
@@ -282,13 +412,11 @@ function renderAgendamentos() {
   const container = document.getElementById('page-agendamentos');
 
   container.innerHTML = `
-    <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:24px">
-      <div class="tabela-container" style="flex:1;min-width:320px">
+    <div class="grid-2">
+      <div class="tabela-container">
         <div class="tabela-header">
           <h3>Calendário</h3>
-          <div style="display:flex;gap:8px;align-items:center">
-            <button class="btn-novo" onclick="abrirModalAgendamento()">+ Novo Agendamento</button>
-          </div>
+          <button class="btn-novo" onclick="abrirModalAgendamento()">+ Novo Agendamento</button>
         </div>
         <div style="padding:20px">
           <div class="calendario-header">
@@ -300,15 +428,15 @@ function renderAgendamentos() {
         </div>
       </div>
 
-      <div class="tabela-container" style="flex:1;min-width:320px">
+      <div class="tabela-container">
         <div class="tabela-header">
-          <h3>Agendamentos</h3>
+          <h3 id="tituloDiaSelecionado">Agendamentos</h3>
           <div class="tabela-filtros">
-            <input type="text" id="buscaAgd" placeholder="Buscar cliente...">
             <select id="filtroStatusAgd">
               <option value="">Todos</option>
               <option value="agendado">Agendado</option>
               <option value="confirmado">Confirmado</option>
+              <option value="em_andamento">Em Andamento</option>
               <option value="concluido">Concluído</option>
               <option value="cancelado">Cancelado</option>
             </select>
@@ -318,10 +446,9 @@ function renderAgendamentos() {
           <table>
             <thead>
               <tr>
+                <th>Hora</th>
                 <th>Cliente</th>
                 <th>Serviço</th>
-                <th>Data</th>
-                <th>Hora</th>
                 <th>Status</th>
                 <th>Ações</th>
               </tr>
@@ -334,40 +461,43 @@ function renderAgendamentos() {
   `;
 
   document.getElementById('filtroStatusAgd').addEventListener('change', () => renderTabelaAgds());
-  document.getElementById('buscaAgd').addEventListener('input', () => renderTabelaAgds());
   renderCalendario();
   renderTabelaAgds();
 }
 
 function renderTabelaAgds(filtroData) {
   const statusFiltro = document.getElementById('filtroStatusAgd')?.value || '';
-  const buscaFiltro = document.getElementById('buscaAgd')?.value?.toLowerCase() || '';
   let agds = DB.listarAgendamentos();
 
   if (filtroData) agds = agds.filter(a => a.data === filtroData);
   if (statusFiltro) agds = agds.filter(a => a.status === statusFiltro);
-  if (buscaFiltro) agds = agds.filter(a => a.clienteNome.toLowerCase().includes(buscaFiltro));
 
   const tbody = document.getElementById('tabelaAgds');
   if (!tbody) return;
 
   if (agds.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--cinza-claro);padding:24px">Nenhum agendamento encontrado.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--cinza-claro);padding:24px">Nenhum agendamento encontrado.</td></tr>';
     return;
   }
 
   tbody.innerHTML = agds.map(a => `
     <tr>
-      <td><strong>${a.clienteNome}</strong></td>
+      <td><strong>${a.hora}</strong></td>
+      <td>${a.clienteNome}</td>
       <td>${a.servicoNome}</td>
-      <td>${formatarDataBR(a.data)}</td>
-      <td>${a.hora}</td>
-      <td><span class="status-badge status-${a.status}">${a.status.charAt(0).toUpperCase() + a.status.slice(1)}</span></td>
+      <td><span class="status-badge status-${a.status}">${formatarStatus(a.status)}</span></td>
       <td>
         <button class="btn-acao btn-editar" onclick="editarAgendamento('${a.id}')">Editar</button>
+        ${a.status === 'agendado' ? `
+          <button class="btn-acao btn-confirmar" onclick="mudarStatus('${a.id}','confirmado')">Confirmar</button>
+        ` : ''}
+        ${a.status === 'confirmado' ? `
+          <button class="btn-acao btn-concluir" onclick="mudarStatus('${a.id}','em_andamento')">Iniciar</button>
+        ` : ''}
+        ${a.status === 'em_andamento' ? `
+          <button class="btn-acao btn-concluir" onclick="mudarStatus('${a.id}','concluido')">Concluir</button>
+        ` : ''}
         ${a.status !== 'cancelado' && a.status !== 'concluido' ? `
-          <button class="btn-acao" style="background:#E8F5E9;color:#2E7D32" onclick="mudarStatus('${a.id}','confirmado')">Confirmar</button>
-          <button class="btn-acao" style="background:#E3F2FD;color:#1565C0" onclick="mudarStatus('${a.id}','concluido')">Concluir</button>
           <button class="btn-acao btn-excluir" onclick="mudarStatus('${a.id}','cancelado')">Cancelar</button>
         ` : ''}
       </td>
@@ -387,10 +517,14 @@ function renderCalendario() {
   const diasNoMes = new Date(calendarioData.getFullYear(), calendarioData.getMonth() + 1, 0).getDate();
   const diasMesAnt = new Date(calendarioData.getFullYear(), calendarioData.getMonth(), 0).getDate();
   const hoje = new Date();
-  const hojeStr = hoje.toISOString().split('T')[0];
+  const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth()+1).padStart(2,'0')}-${String(hoje.getDate()).padStart(2,'0')}`;
 
   const agds = DB.listarAgendamentos();
-  const datasComAgd = new Set(agds.filter(a => a.status !== 'cancelado').map(a => a.data));
+  const agdsPorData = {};
+  agds.filter(a => a.status !== 'cancelado').forEach(a => {
+    if (!agdsPorData[a.data]) agdsPorData[a.data] = [];
+    agdsPorData[a.data].push(a.status);
+  });
 
   let html = '';
   const diasSemana = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -404,8 +538,18 @@ function renderCalendario() {
   for (let d = 1; d <= diasNoMes; d++) {
     const dataStr = `${calendarioData.getFullYear()}-${String(calendarioData.getMonth()+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const ehHoje = dataStr === hojeStr;
-    const temAgd = datasComAgd.has(dataStr);
-    html += `<div class="dia ${ehHoje ? 'hoje' : ''}" onclick="filtrarPorData('${dataStr}')">${d}${temAgd ? '<div class="ponto-agendamento"></div>' : ''}</div>`;
+    const ehSelecionado = dataStr === dataSelecionada;
+    const statuses = agdsPorData[dataStr] || [];
+
+    let pontosHtml = '';
+    if (statuses.length > 0) {
+      const unicos = [...new Set(statuses)].slice(0, 3);
+      pontosHtml = '<div class="pontos-agendamento">' +
+        unicos.map(s => `<div class="ponto ${s}"></div>`).join('') +
+        '</div>';
+    }
+
+    html += `<div class="dia ${ehHoje ? 'hoje' : ''} ${ehSelecionado ? 'selecionado' : ''}" onclick="selecionarData('${dataStr}')">${d}${pontosHtml}</div>`;
   }
 
   const totalCelulas = primeiroDia + diasNoMes;
@@ -422,7 +566,11 @@ function calMudarMes(direcao) {
   renderCalendario();
 }
 
-function filtrarPorData(data) {
+function selecionarData(data) {
+  dataSelecionada = data;
+  const tituloDia = document.getElementById('tituloDiaSelecionado');
+  if (tituloDia) tituloDia.textContent = `Agendamentos - ${formatarDataBR(data)}`;
+  renderCalendario();
   renderTabelaAgds(data);
 }
 
@@ -441,9 +589,18 @@ function abrirModalAgendamento(agendamento) {
     selectServ.appendChild(opt);
   });
 
+  // Preencher datalist de clientes
+  const datalist = document.getElementById('listaClientes');
+  datalist.innerHTML = '';
+  DB.listarClientes().forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.nome;
+    datalist.appendChild(opt);
+  });
+
   document.getElementById('agdCliente').value = agendamento ? agendamento.clienteNome : '';
   document.getElementById('agdTelefone').value = agendamento ? (agendamento.telefone || '') : '';
-  document.getElementById('agdData').value = agendamento ? agendamento.data : '';
+  document.getElementById('agdData').value = agendamento ? agendamento.data : (dataSelecionada || '');
   document.getElementById('agdHora').value = agendamento ? agendamento.hora : '';
   document.getElementById('agdObs').value = agendamento ? (agendamento.observacoes || '') : '';
   modal.classList.add('ativo');
@@ -458,6 +615,7 @@ function editarAgendamento(id) {
 function mudarStatus(id, status) {
   const msgs = {
     confirmado: 'Agendamento confirmado!',
+    em_andamento: 'Atendimento iniciado!',
     concluido: 'Atendimento concluído e registrado no histórico.',
     cancelado: 'Agendamento cancelado.'
   };
@@ -477,8 +635,7 @@ function salvarAgendamentoForm() {
     servicoNome: servico ? servico.nome : '',
     data: document.getElementById('agdData').value,
     hora: document.getElementById('agdHora').value,
-    observacoes: document.getElementById('agdObs').value.trim(),
-    status: idEdicao ? undefined : 'agendado'
+    observacoes: document.getElementById('agdObs').value.trim()
   };
   if (!dados.clienteNome) { toast('Informe o nome da cliente.', 'erro'); return; }
   if (!dados.data || !dados.hora) { toast('Informe data e hora.', 'erro'); return; }
@@ -493,38 +650,50 @@ function salvarAgendamentoForm() {
 function renderServicos() {
   const servicos = DB.listarServicos();
   const container = document.getElementById('page-servicos');
+
+  const categorias = {
+    simples: servicos.filter(s => s.categoria === 'simples'),
+    alongamento: servicos.filter(s => s.categoria === 'alongamento'),
+    extra: servicos.filter(s => s.categoria === 'extra')
+  };
+
   container.innerHTML = `
-    <div class="tabela-container">
-      <div class="tabela-header">
-        <h3>Serviços Disponíveis</h3>
-        <button class="btn-novo" onclick="abrirModalServico()">+ Novo Serviço</button>
-      </div>
-      <div style="overflow-x:auto">
+    <div class="tabela-header" style="background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra-leve);margin-bottom:20px">
+      <h3>Serviços Disponíveis</h3>
+      <button class="btn-novo" onclick="abrirModalServico()">+ Novo Serviço</button>
+    </div>
+
+    ${Object.entries(categorias).map(([cat, lista]) => `
+      <div class="config-card" style="margin-bottom:16px">
+        <h3>${cat === 'simples' ? '💅 Unhas Simples' : cat === 'alongamento' ? '✨ Alongamentos' : '🔧 Extras/Manutenção'}</h3>
         <table>
           <thead>
             <tr>
               <th>Nome</th>
               <th>Preço</th>
               <th>Duração</th>
+              <th>Descrição</th>
               <th>Ações</th>
             </tr>
           </thead>
           <tbody>
-            ${servicos.map(s => `
-              <tr>
-                <td><strong>${s.nome}</strong></td>
-                <td>R$ ${s.preco.toFixed(2)}</td>
-                <td>${s.duracao} min</td>
-                <td>
-                  <button class="btn-acao btn-editar" onclick="editarServico(${s.id})">Editar</button>
-                  <button class="btn-acao btn-excluir" onclick="excluirServico(${s.id},'${s.nome.replace(/'/g, "\\'")}')">Excluir</button>
-                </td>
-              </tr>
-            `).join('')}
+            ${lista.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--cinza-claro)">Nenhum serviço nesta categoria.</td></tr>' :
+              lista.map(s => `
+                <tr>
+                  <td><strong>${s.nome}</strong></td>
+                  <td>R$ ${s.preco.toFixed(2)}</td>
+                  <td>${s.duracao} min</td>
+                  <td>${s.descricao || '-'}</td>
+                  <td>
+                    <button class="btn-acao btn-editar" onclick="editarServico(${s.id})">Editar</button>
+                    <button class="btn-acao btn-excluir" onclick="excluirServico(${s.id},'${s.nome.replace(/'/g, "\\'")}')">Excluir</button>
+                  </td>
+                </tr>
+              `).join('')}
           </tbody>
         </table>
       </div>
-    </div>
+    `).join('')}
   `;
 }
 
@@ -534,6 +703,8 @@ function abrirModalServico(servico) {
   document.getElementById('servNome').value = servico ? servico.nome : '';
   document.getElementById('servPreco').value = servico ? servico.preco : '';
   document.getElementById('servDuracao').value = servico ? servico.duracao : 60;
+  document.getElementById('servCategoria').value = servico ? (servico.categoria || 'simples') : 'simples';
+  document.getElementById('servDescricao').value = servico ? (servico.descricao || '') : '';
   document.getElementById('modalServico').classList.add('ativo');
   document.getElementById('servNome').focus();
 }
@@ -556,7 +727,9 @@ function salvarServicoForm() {
     id: idEdicao,
     nome: document.getElementById('servNome').value.trim(),
     preco: parseFloat(document.getElementById('servPreco').value) || 0,
-    duracao: parseInt(document.getElementById('servDuracao').value) || 60
+    duracao: parseInt(document.getElementById('servDuracao').value) || 60,
+    categoria: document.getElementById('servCategoria').value,
+    descricao: document.getElementById('servDescricao').value.trim()
   };
   if (!dados.nome) { toast('Informe o nome do serviço.', 'erro'); return; }
   DB.salvarServico(dados);
@@ -570,12 +743,36 @@ function salvarServicoForm() {
 function renderHistorico() {
   const historico = DB.listarHistorico();
   const container = document.getElementById('page-historico');
+
+  const totalPeriodo = historico.reduce((s, h) => s + (h.valor || 0), 0);
+
   container.innerHTML = `
+    <div class="stats-grid" style="margin-bottom:20px">
+      <div class="stat-card">
+        <div class="stat-icon rosa">📋</div>
+        <div class="stat-valor">${historico.length}</div>
+        <div class="stat-label">Total de Atendimentos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon laranja">💰</div>
+        <div class="stat-valor">R$ ${totalPeriodo.toFixed(2)}</div>
+        <div class="stat-label">Faturamento Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon verde">📊</div>
+        <div class="stat-valor">R$ ${historico.length > 0 ? (totalPeriodo / historico.length).toFixed(2) : '0.00'}</div>
+        <div class="stat-label">Ticket Médio</div>
+      </div>
+    </div>
+
     <div class="tabela-container">
       <div class="tabela-header">
         <h3>Histórico de Atendimentos</h3>
         <div class="tabela-filtros">
+          <input type="date" id="histDataInicio" placeholder="Data início">
+          <input type="date" id="histDataFim" placeholder="Data fim">
           <input type="text" id="buscaHistorico" placeholder="Buscar cliente...">
+          <button class="btn-novo" onclick="filtrarHistorico()">🔍 Filtrar</button>
         </div>
       </div>
       <div style="overflow-x:auto">
@@ -617,27 +814,50 @@ function renderHistorico() {
   });
 }
 
+function filtrarHistorico() {
+  const dataInicio = document.getElementById('histDataInicio').value;
+  const dataFim = document.getElementById('histDataFim').value;
+
+  const historico = DB.listarHistorico({
+    dataInicio: dataInicio || undefined,
+    dataFim: dataFim || undefined
+  });
+
+  const tbody = document.querySelector('#page-historico tbody');
+  const totalPeriodo = historico.reduce((s, h) => s + (h.valor || 0), 0);
+
+  // Atualizar stats
+  const statCards = document.querySelectorAll('#page-historico .stat-valor');
+  if (statCards.length >= 3) {
+    statCards[0].textContent = historico.length;
+    statCards[1].textContent = `R$ ${totalPeriodo.toFixed(2)}`;
+    statCards[2].textContent = `R$ ${historico.length > 0 ? (totalPeriodo / historico.length).toFixed(2) : '0.00'}`;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = historico.length === 0
+      ? '<tr><td colspan="5" style="text-align:center;color:var(--cinza-claro);padding:30px">Nenhum atendimento encontrado.</td></tr>'
+      : historico.map(h => `
+          <tr>
+            <td><strong>${h.clienteNome}</strong></td>
+            <td>${h.servicoNome}</td>
+            <td>R$ ${(h.valor || 0).toFixed(2)}</td>
+            <td>${formatarDataBR(h.data)}</td>
+            <td>${h.hora || '-'}</td>
+          </tr>
+        `).join('');
+  }
+}
+
 // ==================== RELATORIOS ====================
 function renderRelatorios() {
   const stats = DB.obterEstatisticas();
   const container = document.getElementById('page-relatorios');
 
-  let rankingHtml = '';
-  if (stats.rankingServicos.length === 0) {
-    rankingHtml = '<div class="empty-state"><div class="empty-icon">📊</div><p>Sem dados suficientes.</p></div>';
-  } else {
-    rankingHtml = stats.rankingServicos.map(([nome, qtd], i) => `
-      <div class="relatorio-item">
-        <span class="label">${i + 1}º ${nome}</span>
-        <span class="valor">${qtd}x realizado</span>
-      </div>
-    `).join('');
-  }
-
   container.innerHTML = `
     <div class="relatorio-grid">
       <div class="relatorio-card">
-        <h4>Resumo Geral</h4>
+        <h4>📊 Resumo Geral</h4>
         <div class="relatorio-item">
           <span class="label">Total de Clientes</span>
           <span class="valor">${stats.totalClientes}</span>
@@ -650,28 +870,135 @@ function renderRelatorios() {
           <span class="label">Agendamentos no Mês</span>
           <span class="valor">${stats.agendamentosMes}</span>
         </div>
+        <div class="relatorio-item">
+          <span class="label">Ticket Médio</span>
+          <span class="valor">R$ ${stats.totalAtendimentos > 0 ? (stats.faturamentoMes / stats.totalAtendimentos).toFixed(2) : '0.00'}</span>
+        </div>
       </div>
+
       <div class="relatorio-card">
-        <h4>Faturamento</h4>
+        <h4>💰 Faturamento</h4>
         <div class="relatorio-item">
           <span class="label">Este Mês</span>
           <span class="valor">R$ ${stats.faturamentoMes.toFixed(2)}</span>
+        </div>
+        <div class="relatorio-item">
+          <span class="label">Mês Anterior</span>
+          <span class="valor">R$ ${stats.faturamentoMesAnterior.toFixed(2)}</span>
         </div>
         <div class="relatorio-item">
           <span class="label">Este Ano</span>
           <span class="valor">R$ ${stats.faturamentoAno.toFixed(2)}</span>
         </div>
         <div class="relatorio-item">
-          <span class="label">Ticket Médio</span>
-          <span class="valor">R$ ${stats.totalAtendimentos > 0 ? (stats.faturamentoMes / stats.totalAtendimentos).toFixed(2) : '0.00'}</span>
+          <span class="label">Variação Mensal</span>
+          <span class="valor ${stats.variacaoFaturamento >= 0 ? 'stat-tendencia positiva' : 'stat-tendencia negativa'}">
+            ${stats.variacaoFaturamento >= 0 ? '↑' : '↓'} ${Math.abs(stats.variacaoFaturamento)}%
+          </span>
         </div>
       </div>
+
       <div class="relatorio-card">
-        <h4>Serviços Mais Realizados</h4>
-        ${rankingHtml}
+        <h4>🔥 Serviços Mais Realizados</h4>
+        ${stats.rankingServicos.length === 0 ? '<div class="empty-state"><p>Sem dados suficientes.</p></div>' :
+          stats.rankingServicos.map(([nome, qtd], i) => `
+            <div class="relatorio-item">
+              <span class="label">${i + 1}º ${nome}</span>
+              <span class="valor">${qtd}x realizado</span>
+            </div>
+          `).join('')}
+      </div>
+
+      <div class="relatorio-card">
+        <h4>⭐ Clientes Mais Frequentes</h4>
+        ${stats.rankingClientes.length === 0 ? '<div class="empty-state"><p>Sem dados suficientes.</p></div>' :
+          stats.rankingClientes.map(([nome, qtd], i) => `
+            <div class="relatorio-item">
+              <span class="label">${i + 1}º ${nome}</span>
+              <span class="valor">${qtd} visitas</span>
+            </div>
+          `).join('')}
+      </div>
+
+      <div class="relatorio-card" style="grid-column: span 2">
+        <h4>💰 Faturamento por Categoria</h4>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:12px">
+          <div style="text-align:center">
+            <div style="font-size:2rem;margin-bottom:8px">💅</div>
+            <div style="font-size:1.2rem;font-weight:700;color:var(--rosa-escuro)">R$ ${stats.faturamentoPorCategoria.simples.toFixed(2)}</div>
+            <div style="font-size:0.85rem;color:var(--cinza-claro)">Unhas Simples</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:2rem;margin-bottom:8px">✨</div>
+            <div style="font-size:1.2rem;font-weight:700;color:var(--rosa-escuro)">R$ ${stats.faturamentoPorCategoria.alongamento.toFixed(2)}</div>
+            <div style="font-size:0.85rem;color:var(--cinza-claro)">Alongamentos</div>
+          </div>
+          <div style="text-align:center">
+            <div style="font-size:2rem;margin-bottom:8px">🔧</div>
+            <div style="font-size:1.2rem;font-weight:700;color:var(--rosa-escuro)">R$ ${stats.faturamentoPorCategoria.extra.toFixed(2)}</div>
+            <div style="font-size:0.85rem;color:var(--cinza-claro)">Extras/Manutenção</div>
+          </div>
+        </div>
       </div>
     </div>
   `;
+}
+
+// ==================== CONFIG ====================
+function renderConfig() {
+  const config = DB.obterConfig();
+  const container = document.getElementById('page-config');
+
+  container.innerHTML = `
+    <div class="config-card">
+      <h3>📋 Dados do Negócio</h3>
+      <div class="config-row">
+        <div class="config-item">
+          <label>Nome do Negócio</label>
+          <input type="text" id="configNome" value="${config.nomeNegocio || ''}">
+        </div>
+        <div class="config-item">
+          <label>Telefone</label>
+          <input type="tel" id="configTelefone" value="${config.telefone || ''}">
+        </div>
+      </div>
+      <div class="config-item">
+        <label>Número WhatsApp (com código do país)</label>
+        <input type="text" id="configWhatsApp" value="${config.whatsapp || ''}" placeholder="5599984235926">
+      </div>
+      <div class="config-item">
+        <label>Endereço</label>
+        <input type="text" id="configEndereco" value="${config.endereco || ''}">
+      </div>
+    </div>
+
+    <div class="config-card">
+      <h3>🕐 Horário de Funcionamento</h3>
+      <div class="config-item">
+        <label>Horário</label>
+        <input type="text" id="configHorario" value="${config.horarioFuncionamento || ''}" placeholder="Seg - Sáb: 9h às 19h">
+      </div>
+      <div class="config-item">
+        <label>Observações</label>
+        <textarea id="configObs" rows="2">${config.observacoes || ''}</textarea>
+      </div>
+    </div>
+
+    <button class="btn-config-salvar" onclick="salvarConfig()">💾 Salvar Configurações</button>
+  `;
+}
+
+function salvarConfig() {
+  const config = {
+    nomeNegocio: document.getElementById('configNome').value.trim(),
+    telefone: document.getElementById('configTelefone').value.trim(),
+    whatsapp: document.getElementById('configWhatsApp').value.trim(),
+    endereco: document.getElementById('configEndereco').value.trim(),
+    horarioFuncionamento: document.getElementById('configHorario').value.trim(),
+    observacoes: document.getElementById('configObs').value.trim()
+  };
+  DB.salvarConfig(config);
+  toast('Configurações salvas!', 'sucesso');
 }
 
 // ==================== BACKUP ====================
@@ -735,6 +1062,17 @@ function formatarDataBR(data) {
   if (!data) return '-';
   const [y, m, d] = data.split('-');
   return `${d}/${m}/${y}`;
+}
+
+function formatarStatus(status) {
+  const statusMap = {
+    agendado: 'Agendado',
+    confirmado: 'Confirmado',
+    em_andamento: 'Em Andamento',
+    concluido: 'Concluído',
+    cancelado: 'Cancelado'
+  };
+  return statusMap[status] || status;
 }
 
 function toast(msg, tipo) {

@@ -14,7 +14,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <div class="logo-mini">
-        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+        <img src="assets/logo.jpg" alt="Simone Rocha" style="width:100%;height:100%;object-fit:cover;border-radius:50%">
       </div>
       <h2>Simone Rocha</h2>
       <span>Painel Administrativo</span>
@@ -37,6 +37,9 @@
       </button>
       <button class="nav-item" data-pagina="relatorios">
         <span class="icon">📈</span> Relatórios
+      </button>
+      <button class="nav-item" data-pagina="config">
+        <span class="icon">⚙️</span> Configurações
       </button>
       <button class="nav-item" data-pagina="backup">
         <span class="icon">💾</span> Backup
@@ -77,6 +80,9 @@
       <!-- RELATORIOS -->
       <div class="page" id="page-relatorios"></div>
 
+      <!-- CONFIG -->
+      <div class="page" id="page-config"></div>
+
       <!-- BACKUP -->
       <div class="page" id="page-backup"></div>
 
@@ -92,21 +98,33 @@
         <label>Nome *</label>
         <input type="text" id="clienteNome" placeholder="Nome completo">
       </div>
-      <div class="form-group">
-        <label>Telefone</label>
-        <input type="tel" id="clienteTelefone" placeholder="(11) 99999-0000">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Telefone</label>
+          <input type="tel" id="clienteTelefone" placeholder="(99) 99999-0000">
+        </div>
+        <div class="form-group">
+          <label>WhatsApp</label>
+          <input type="tel" id="clienteWhatsApp" placeholder="(99) 99999-0000">
+        </div>
       </div>
-      <div class="form-group">
-        <label>WhatsApp</label>
-        <input type="tel" id="clienteWhatsApp" placeholder="(11) 99999-0000">
-      </div>
-      <div class="form-group">
-        <label>Data de Nascimento</label>
-        <input type="date" id="clienteNascimento">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Data de Nascimento</label>
+          <input type="date" id="clienteNascimento">
+        </div>
+        <div class="form-group">
+          <label>Categoria</label>
+          <select id="clienteCategoria">
+            <option value="normal">Normal</option>
+            <option value="preferencial">Preferencial</option>
+            <option value="vip">VIP</option>
+          </select>
+        </div>
       </div>
       <div class="form-group">
         <label>Observações</label>
-        <textarea id="clienteObs" rows="3" placeholder="Preferências, alergias, etc."></textarea>
+        <textarea id="clienteObs" rows="3" placeholder="Preferências, alergias, cor favorita, etc."></textarea>
       </div>
       <div class="form-actions">
         <button class="btn-cancelar" onclick="fecharModal('modalCliente')">Cancelar</button>
@@ -122,27 +140,32 @@
       <h2 id="modalAgendamentoTitle">Novo Agendamento</h2>
       <div class="form-group">
         <label>Nome da Cliente *</label>
-        <input type="text" id="agdCliente" placeholder="Nome da cliente">
+        <input type="text" id="agdCliente" placeholder="Nome da cliente" list="listaClientes">
+        <datalist id="listaClientes"></datalist>
       </div>
-      <div class="form-group">
-        <label>Telefone</label>
-        <input type="tel" id="agdTelefone" placeholder="(11) 99999-0000">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Telefone</label>
+          <input type="tel" id="agdTelefone" placeholder="(99) 99999-0000">
+        </div>
+        <div class="form-group">
+          <label>Serviço *</label>
+          <select id="agdServico"></select>
+        </div>
       </div>
-      <div class="form-group">
-        <label>Serviço *</label>
-        <select id="agdServico"></select>
-      </div>
-      <div class="form-group">
-        <label>Data *</label>
-        <input type="date" id="agdData">
-      </div>
-      <div class="form-group">
-        <label>Hora *</label>
-        <input type="time" id="agdHora">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="agdData">
+        </div>
+        <div class="form-group">
+          <label>Hora *</label>
+          <input type="time" id="agdHora">
+        </div>
       </div>
       <div class="form-group">
         <label>Observações</label>
-        <textarea id="agdObs" rows="3"></textarea>
+        <textarea id="agdObs" rows="2" placeholder="Observações sobre o atendimento"></textarea>
       </div>
       <div class="form-actions">
         <button class="btn-cancelar" onclick="fecharModal('modalAgendamento')">Cancelar</button>
@@ -160,18 +183,41 @@
         <label>Nome *</label>
         <input type="text" id="servNome" placeholder="Nome do serviço">
       </div>
-      <div class="form-group">
-        <label>Preço (R$) *</label>
-        <input type="number" id="servPreco" step="0.01" min="0" placeholder="0.00">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Preço (R$) *</label>
+          <input type="number" id="servPreco" step="0.01" min="0" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>Duração (min) *</label>
+          <input type="number" id="servDuracao" min="15" step="15" value="60">
+        </div>
       </div>
       <div class="form-group">
-        <label>Duração (minutos) *</label>
-        <input type="number" id="servDuracao" min="15" step="15" value="60">
+        <label>Categoria</label>
+        <select id="servCategoria">
+          <option value="simples">Unhas Simples</option>
+          <option value="alongamento">Alongamento</option>
+          <option value="extra">Extra/Manutenção</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Descrição</label>
+        <textarea id="servDescricao" rows="2" placeholder="Descrição do serviço (opcional)"></textarea>
       </div>
       <div class="form-actions">
         <button class="btn-cancelar" onclick="fecharModal('modalServico')">Cancelar</button>
         <button class="btn-salvar" onclick="salvarServicoForm()">Salvar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETALHES CLIENTE -->
+  <div class="modal-overlay" id="modalDetalheCliente">
+    <div class="modal modal-grande">
+      <button class="fechar" onclick="fecharModal('modalDetalheCliente')">&times;</button>
+      <h2 id="detalheClienteNome">Detalhes da Cliente</h2>
+      <div id="detalheClienteContent"></div>
     </div>
   </div>
 
