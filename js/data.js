@@ -25,7 +25,7 @@ const DB = {
         nomeNegocio: 'Simone Rocha - Nail Designer',
         telefone: '(99) 98423-5926',
         whatsapp: '5599984235926',
-        endereco: 'Rua Atravesa Entroncamento, N:08 - Balsas/MA',
+        endereco: 'Rua Travessa Entroncamento, N:08 - Nova Trizidelha - Balsas/MA',
         horarioFuncionamento: 'Seg - Sáb: 9h às 19h',
         observacoes: 'Atendimento com hora marcada'
       },

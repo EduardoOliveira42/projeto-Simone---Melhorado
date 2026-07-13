@@ -4,6 +4,11 @@ let idEdicao = null;
 let dataSelecionada = null;
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Verificar autenticação
+  if (localStorage.getItem('admin_autenticado') === 'true') {
+    document.getElementById('loginOverlay').classList.add('oculto');
+  }
+
   atualizarDataTopBar();
   navegarPara('dashboard');
   configurarSidebar();
@@ -131,6 +136,26 @@ function renderDashboard() {
         <div class="stat-valor">${stats.totalAtendimentos}</div>
         <div class="stat-label">Total de Atendimentos</div>
       </div>
+    </div>
+
+    <!-- AÇÕES RÁPIDAS -->
+    <div class="acoes-rapidas">
+      <button class="btn-acao-rapida" onclick="abrirModalAgendamento()">
+        <span class="acao-icono">📅</span>
+        <span>Novo Agendamento</span>
+      </button>
+      <button class="btn-acao-rapida" onclick="abrirModalCliente()">
+        <span class="acao-icono">👤</span>
+        <span>Novo Cliente</span>
+      </button>
+      <button class="btn-acao-rapida" onclick="navegarPara('historico')">
+        <span class="acao-icono">📋</span>
+        <span>Ver Histórico</span>
+      </button>
+      <button class="btn-acao-rapida" onclick="navegarPara('relatorios')">
+        <span class="acao-icono">📈</span>
+        <span>Relatórios</span>
+      </button>
     </div>
 
     <div class="grid-2">
@@ -1087,4 +1112,28 @@ function toast(msg, tipo) {
   t.textContent = msg;
   container.appendChild(t);
   setTimeout(() => t.remove(), 3000);
+}
+
+// ==================== LOGIN ====================
+const SENHA_ADMIN = 'simone2026';
+
+function verificarSenha() {
+  const input = document.getElementById('senhaAdmin');
+  const erro = document.getElementById('loginErro');
+  if (input.value === SENHA_ADMIN) {
+    localStorage.setItem('admin_autenticado', 'true');
+    document.getElementById('loginOverlay').classList.add('oculto');
+    input.value = '';
+    erro.classList.remove('visivel');
+  } else {
+    erro.classList.add('visivel');
+    input.value = '';
+    input.focus();
+  }
+}
+
+function sairAdmin() {
+  localStorage.removeItem('admin_autenticado');
+  document.getElementById('loginOverlay').classList.remove('oculto');
+  document.getElementById('senhaAdmin').focus();
 }

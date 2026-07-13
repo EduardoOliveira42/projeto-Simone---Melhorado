@@ -45,6 +45,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Voltar ao topo
+  const voltarTopo = document.getElementById('voltarTopo');
+  if (voltarTopo) {
+    window.addEventListener('scroll', () => {
+      voltarTopo.classList.toggle('visivel', window.scrollY > 400);
+    });
+    voltarTopo.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
   // Mobile menu toggle with hamburger animation
   const headerToggle = document.getElementById('headerToggle');
   const headerLinks = document.getElementById('headerLinks');
@@ -59,6 +70,14 @@ document.addEventListener('DOMContentLoaded', () => {
         headerToggle.classList.remove('active');
       });
     });
+    // Fechar menu ao clicar no botão Agendar do nav
+    const btnAgendarNav = document.getElementById('btnAgendarNav');
+    if (btnAgendarNav) {
+      btnAgendarNav.addEventListener('click', () => {
+        headerLinks.classList.remove('aberta');
+        headerToggle.classList.remove('active');
+      });
+    }
   }
 
   // Modal agendamento
@@ -109,6 +128,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const fd = new FormData(formAgendar);
       const servicos = DB.listarServicos();
       const servico = servicos.find(s => s.id == fd.get('servicoId'));
+
+      // Verificar conflito de horário
+      const horariosOcupados = DB.obterHorariosOcupados(fd.get('data'));
+      const horaSelecionada = fd.get('hora');
+      const conflito = horariosOcupados.find(h => h.hora === horaSelecionada);
+      if (conflito) {
+        showToast('Este horário já está ocupado. Escolha outro horário.', 'aviso');
+        return;
+      }
 
       DB.salvarAgendamento({
         clienteNome: fd.get('clienteNome'),

@@ -47,6 +47,7 @@
     </nav>
     <div class="sidebar-footer">
       <a href="index.html" class="btn-voltar-site">← Voltar ao Site</a>
+      <button class="btn-voltar-site" onclick="sairAdmin()" style="margin-top:8px;background:rgba(255,255,255,0.1);border:none;cursor:pointer;color:var(--branco);font-family:var(--fonte-corpo)">🔒 Sair</button>
     </div>
   </aside>
 
@@ -218,6 +219,18 @@
       <button class="fechar" onclick="fecharModal('modalDetalheCliente')">&times;</button>
       <h2 id="detalheClienteNome">Detalhes da Cliente</h2>
       <div id="detalheClienteContent"></div>
+    </div>
+  </div>
+
+  <!-- LOGIN OVERLAY -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <img src="assets/logo.jpg" alt="Simone Rocha" class="login-logo">
+      <h2>Acesso Restrito</h2>
+      <p>Digite a senha para acessar o painel</p>
+      <input type="password" id="senhaAdmin" placeholder="Senha" onkeydown="if(event.key==='Enter')verificarSenha()">
+      <button class="btn-salvar" onclick="verificarSenha()">Entrar</button>
+      <p class="login-erro" id="loginErro">Senha incorreta!</p>
     </div>
   </div>
 
